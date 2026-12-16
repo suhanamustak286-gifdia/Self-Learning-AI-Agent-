@@ -1,0 +1,275 @@
+import tkinter as tk
+from tkinter import messagebox
+import json
+import os
+
+# Movie database
+movies = [
+    {"name": "The Notebook", "tags": ["romantic", "emotional"]},
+    {"name": "Titanic", "tags": ["romantic", "emotional"]},
+    {"name": "La La Land", "tags": ["romantic", "musical"]},
+    {"name": "Interstellar", "tags": ["science", "adventure"]},
+    {"name": "The Martian", "tags": ["science", "adventure"]},
+    {"name": "Avengers", "tags": ["action", "adventure"]},
+    {"name": "Inside Out", "tags": ["emotional", "comedy"]},
+    {"name": "Joker", "tags": ["drama", "emotional"]},
+    {"name": "Frozen", "tags": ["musical", "adventure"]}
+]
+
+DATA_FILE = "learning_data.json"
+
+# Load saved preferences
+if os.path.exists(DATA_FILE):
+    try:
+        with open(DATA_FILE, "r") as file:
+            preferences = json.load(file)
+    except (json.JSONDecodeError, OSError):
+        preferences = {}
+else:
+    preferences = {}
+
+selected_movie = None
+
+# Main window
+root = tk.Tk()
+root.title("Self Learning AI Agent")
+root.geometry("800x650")
+root.configure(bg="#172033")
+
+# Heading
+tk.Label(
+    root,
+    text="SELF LEARNING AI AGENT",
+    font=("Arial", 24, "bold"),
+    bg="#172033",
+    fg="white"
+).pack(pady=20)
+
+tk.Label(
+    root,
+    text="Smart Movie Recommendation System",
+    font=("Arial", 13),
+    bg="#172033",
+    fg="#38bdf8"
+).pack()
+
+# Search
+tk.Label(
+    root,
+    text="What type of movie do you like?",
+    font=("Arial", 14, "bold"),
+    bg="#172033",
+    fg="white"
+).pack(pady=20)
+
+search = tk.Entry(root, font=("Arial", 14), width=35)
+search.pack(pady=5)
+
+# Movie list
+tk.Label(
+    root,
+    text="Recommended Movies",
+    font=("Arial", 16, "bold"),
+    bg="#172033",
+    fg="white"
+).pack(pady=15)
+
+movie_list = tk.Listbox(
+    root,
+    width=55,
+    height=10,
+    font=("Arial", 12),
+    bg="#263449",
+    fg="white",
+    selectbackground="#0284c7"
+)
+movie_list.pack(pady=5)
+
+status = tk.Label(
+    root,
+    text="AI Agent is Ready",
+    font=("Arial", 11),
+    bg="#172033",
+    fg="#4ade80"
+)
+status.pack(pady=12)
+
+
+def recommend():
+    movie_list.delete(0, tk.END)
+
+    query = search.get().lower().strip()
+
+    if not query:
+        messagebox.showwarning(
+            "Input Required",
+            "Please enter a movie preference."
+        )
+        return
+
+    words = query.split()
+    results = []
+
+    for movie in movies:
+        score = 0
+
+        for tag in movie["tags"]:
+            score += preferences.get(tag, 0)
+
+            if tag in words:
+                score += 3
+
+        results.append((score, movie["name"]))
+
+    results.sort(reverse=True)
+
+    for score, name in results:
+        movie_list.insert(
+            tk.END,
+            f"{name}   |   Score: {score}"
+        )
+
+    status.config(
+        text="Recommendations Generated Successfully!"
+    )
+
+
+def give_feedback(liked):
+    global selected_movie
+
+    selection = movie_list.curselection()
+
+    if not selection:
+        messagebox.showwarning(
+            "Select Movie",
+            "Please select a movie first."
+        )
+        return
+
+    text = movie_list.get(selection[0])
+    selected_movie = text.split("   |")[0].strip()
+
+    movie = next(
+        (m for m in movies if m["name"] == selected_movie),
+        None
+    )
+
+    if movie is None:
+        return
+
+    change = 1 if liked else -1
+
+    for tag in movie["tags"]:
+        preferences[tag] = preferences.get(tag, 0) + change
+
+    with open(DATA_FILE, "w") as file:
+        json.dump(preferences, file, indent=4)
+
+    status.config(
+        text="AI Learned From Your Feedback!"
+    )
+
+    messagebox.showinfo(
+        "Learning Complete",
+        "Your feedback has been saved.\nAI preferences updated!"
+    )
+
+    recommend()
+
+
+def show_learning():
+    if not preferences:
+        messagebox.showinfo(
+            "Learning Data",
+            "No feedback received yet. Like or dislike a movie first."
+        )
+        return
+
+    details = "\n".join(
+        f"{tag.title()} : {score}"
+        for tag, score in preferences.items()
+    )
+
+    messagebox.showinfo(
+        "AI Learned Preferences",
+        details
+    )
+
+
+def reset_learning():
+    global preferences
+
+    if messagebox.askyesno(
+        "Reset",
+        "Do you want to clear all learned preferences?"
+    ):
+        preferences = {}
+
+        if os.path.exists(DATA_FILE):
+            os.remove(DATA_FILE)
+
+        status.config(text="Learning Data Reset!")
+        messagebox.showinfo("Reset", "Learning data cleared.")
+
+
+# Buttons
+buttons = tk.Frame(root, bg="#172033")
+buttons.pack(pady=15)
+
+tk.Button(
+    buttons,
+    text="Recommend Movies",
+    command=recommend,
+    bg="#0284c7",
+    fg="white",
+    font=("Arial", 11, "bold"),
+    width=18
+).grid(row=0, column=0, padx=5)
+
+tk.Button(
+    buttons,
+    text="LIKE",
+    command=lambda: give_feedback(True),
+    bg="#16a34a",
+    fg="white",
+    font=("Arial", 11, "bold"),
+    width=10
+).grid(row=0, column=1, padx=5)
+
+tk.Button(
+    buttons,
+    text="DISLIKE",
+    command=lambda: give_feedback(False),
+    bg="#dc2626",
+    fg="white",
+    font=("Arial", 11, "bold"),
+    width=10
+).grid(row=0, column=2, padx=5)
+
+tk.Button(
+    buttons,
+    text="View Learned Preferences",
+    command=show_learning,
+    bg="#7c3aed",
+    fg="white",
+    font=("Arial", 10, "bold")
+).grid(row=1, column=0, columnspan=2, pady=12)
+
+tk.Button(
+    buttons,
+    text="Reset Learning",
+    command=reset_learning,
+    bg="#475569",
+    fg="white",
+    font=("Arial", 10, "bold")
+).grid(row=1, column=2, pady=12)
+
+tk.Label(
+    root,
+    text="Powered by Python | AI Learning System",
+    bg="#172033",
+    fg="#94a3b8",
+    font=("Arial", 10)
+).pack(side="bottom", pady=15)
+
+root.mainloop()
